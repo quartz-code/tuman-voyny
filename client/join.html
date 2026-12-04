@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Туман Войны</title>
+  <link rel="stylesheet" href="../public/style.css">
+  <script defer src="join.js"></script>
+</head>
+<body class="master">
+  <main>
+    <p class="campaign">Туман Войны</p>
+    <h1>Вход в комнату</h1>
+    <section class="panel">
+      <form class="join">
+        <label>Ссылка от мастера <input name="invitation" type="url" required spellcheck="false" placeholder="https://"></label>
+        <button class="primary">Открыть комнату</button>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
