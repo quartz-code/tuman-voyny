@@ -2,10 +2,10 @@
 
 const gaussian = (value, center, width) => Math.exp(-(((value - center) / width) ** 2));
 
-class HeartEffect {
-  constructor(reducedMotion = false) {
+class AsciiOrganEffect {
+  constructor(reducedMotion, image) {
     this.sprite = new Image();
-    this.sprite.src = new URL('heart.webp', document.baseURI).href;
+    this.sprite.src = new URL(image, document.baseURI).href;
     this.body = document.createElement('canvas');
     this.bodyContext = this.body.getContext('2d');
     this.sample = document.createElement('canvas');
@@ -18,7 +18,7 @@ class HeartEffect {
   }
 
   cue(name, since, entering) {
-    const profile = heartProfile(name);
+    const profile = this.profileFor(name);
     if (!entering && profile === this.profile && since === this.since) return;
     this.previous = entering ? null : this.motion;
     this.profile = profile;
@@ -38,9 +38,9 @@ class HeartEffect {
     this.sample.width = this.columns;
     this.sample.height = this.rows;
     this.sampler.imageSmoothingQuality = 'high';
-    const scale = Math.min(height * 1.05 / this.sprite.height, width * .77 / this.sprite.width);
+    const scale = Math.min(height * this.heightRatio / this.sprite.height, width * .77 / this.sprite.width);
     const subjectHeight = this.sprite.height * scale;
-    const subjectWidth = this.sprite.width * scale * 1.21;
+    const subjectWidth = this.sprite.width * scale * this.widthRatio;
     this.body.height = Math.max(1, Math.round(Math.min(650, subjectHeight)));
     this.body.width = Math.max(1, Math.round(this.body.height * subjectWidth / subjectHeight));
     this.subjectWidth = subjectWidth / this.cellWidth;
@@ -67,55 +67,16 @@ class HeartEffect {
     }
   }
 
-  drawBody(motion) {
-    const { body, bodyContext: ctx, sprite } = this;
-    const { width, height } = body;
-    const amount = this.reducedMotion ? .28 : 1;
-    const slices = 42;
-    const divisions = 5;
-    const sliceHeight = sprite.height / slices;
-    const cellWidth = sprite.width / divisions;
-    const lift = height * amount * (.044 * motion.left + .017 * motion.right);
-    ctx.clearRect(0, 0, width, height);
-    ctx.imageSmoothingEnabled = true;
-
-    for (let row = 0; row < slices; row++) {
-      const y = row / slices;
-      const next = (row + 1) / slices;
-      const lower = gaussian(y, .70, .29);
-      const atria = gaussian(y, .34, .18);
-      const base = y < .24 ? y / .24 : 1;
-      const from = y * height - lift * y ** 2.55;
-      const to = next * height - lift * next ** 2.55;
-
-      // Surface regions pull towards different centers. The vessel roots remain nearly fixed.
-      const bend = x => {
-        const right = motion.right * gaussian(x, .35, .23) * gaussian(y, .57, .25);
-        const left = motion.left * gaussian(x, .67, .28) * lower;
-        const tighten = (.38 - x) * .23 * right + (.59 - x) * .29 * left;
-        const release = (x - .5) * .063 * motion.recoil * lower;
-        return width * (x + amount * (tighten + release + base * motion.torque * (y - .26) * .034
-          + (.5 - x) * .067 * motion.atria * atria));
-      };
-      let previous = bend(0);
-      for (let column = 0; column < divisions; column++) {
-        const end = bend((column + 1) / divisions);
-        ctx.drawImage(sprite, column * cellWidth, row * sliceHeight, cellWidth, sliceHeight,
-          previous, from, end - previous + .38, to - from + .38);
-        previous = end;
-      }
-    }
-
+  sampleBody(rotation, verticalShift, depth) {
+    const body = this.body;
     const grid = this.sampler;
     grid.clearRect(0, 0, this.columns, this.rows);
     grid.save();
     const aspect = this.cellWidth / this.cellHeight;
-    const pressure = this.reducedMotion ? .28 : 1;
-    grid.translate(this.columns * .50, this.rows * .53 - motion.left * .58 * pressure);
+    grid.translate(this.columns * .50, this.rows * .53 + verticalShift);
     grid.scale(1 / aspect, 1);
-    grid.rotate(-.207 + motion.torque * .071 * pressure);
+    grid.rotate(rotation);
     grid.scale(aspect, 1);
-    const depth = 1 + .057 * motion.impulse * motion.tension * pressure;
     grid.scale(depth, depth);
     grid.drawImage(body, -this.subjectWidth / 2, -this.subjectHeight * .54, this.subjectWidth, this.subjectHeight);
     grid.restore();
@@ -128,7 +89,7 @@ class HeartEffect {
     if (!this.sprite.complete || !this.sprite.naturalWidth) return;
     if (this.width !== width || this.height !== height) this.resize(width, height);
 
-    const motion = heartMotion(this.profile, Math.max(0, now - this.start) / 1000);
+    const motion = this.motionAt(Math.max(0, now - this.start) / 1000);
     const mix = clampHeart((now - this.transition) / 245, 0, 1);
     if (mix < 1 && this.previous) {
       for (const key of Object.keys(motion)) motion[key] = this.previous[key] * (1 - mix) + motion[key] * mix;
@@ -184,9 +145,63 @@ class HeartEffect {
     }
 
     if (!this.reducedMotion) {
-      const wake = this.appearing && this.profile !== HEART_PROFILES.stopped ? heartEnvelope(age, 97, 90, 113) * .54 : 0;
-      const surge = clampHeart((motion.impulse - .47) * 1.55, 0, .94);
+      const wake = this.appearing && this.profile.length > 0 ? heartEnvelope(age, 97, 90, 113) * .54 : 0;
+      const surge = this.distortion(motion);
       this.interference.draw(ctx, width, height, Math.max(wake, surge), Math.floor(now / 70), cellHeight);
     }
+  }
+}
+
+class HeartEffect extends AsciiOrganEffect {
+  constructor(reducedMotion = false) {
+    super(reducedMotion, 'heart.webp');
+    this.heightRatio = 1.05;
+    this.widthRatio = 1.21;
+  }
+  profileFor(name) { return heartProfile(name); }
+  motionAt(time) { return heartMotion(this.profile, time); }
+  distortion(motion) { return clampHeart((motion.impulse - .47) * 1.55, 0, .94); }
+  drawBody(motion) {
+    const { body, bodyContext: ctx, sprite } = this;
+    const { width, height } = body;
+    const amount = this.reducedMotion ? .28 : 1;
+    const slices = 42;
+    const divisions = 5;
+    const sliceHeight = sprite.height / slices;
+    const cellWidth = sprite.width / divisions;
+    const lift = height * amount * (.044 * motion.left + .017 * motion.right);
+    ctx.clearRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
+
+    for (let row = 0; row < slices; row++) {
+      const y = row / slices;
+      const next = (row + 1) / slices;
+      const lower = gaussian(y, .70, .29);
+      const atria = gaussian(y, .34, .18);
+      const base = y < .24 ? y / .24 : 1;
+      const from = y * height - lift * y ** 2.55;
+      const to = next * height - lift * next ** 2.55;
+
+      // Surface regions pull towards different centers. The vessel roots remain nearly fixed.
+      const bend = x => {
+        const right = motion.right * gaussian(x, .35, .23) * gaussian(y, .57, .25);
+        const left = motion.left * gaussian(x, .67, .28) * lower;
+        const tighten = (.38 - x) * .23 * right + (.59 - x) * .29 * left;
+        const release = (x - .5) * .063 * motion.recoil * lower;
+        return width * (x + amount * (tighten + release + base * motion.torque * (y - .26) * .034
+          + (.5 - x) * .067 * motion.atria * atria));
+      };
+      let previous = bend(0);
+      for (let column = 0; column < divisions; column++) {
+        const end = bend((column + 1) / divisions);
+        ctx.drawImage(sprite, column * cellWidth, row * sliceHeight, cellWidth, sliceHeight,
+          previous, from, end - previous + .38, to - from + .38);
+        previous = end;
+      }
+    }
+
+
+    const depth = 1 + .057 * motion.impulse * motion.tension * amount;
+    return this.sampleBody(-.207 + motion.torque * .071 * amount, -motion.left * .58 * amount, depth);
   }
 }

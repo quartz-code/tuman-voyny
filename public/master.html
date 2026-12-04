@@ -28,6 +28,7 @@
         <legend>Эффект</legend>
         <label><input type="radio" name="effect" value="eye" checked><span>Глаз</span></label>
         <label><input type="radio" name="effect" value="heart"><span>Сердце</span></label>
+        <label><input type="radio" name="effect" value="lungs"><span>Лёгкие</span></label>
       </fieldset>
       <fieldset id="modes" disabled>
         <legend>Взгляд</legend>
@@ -47,6 +48,18 @@
           <option value="stopped">Остановка</option>
         </select>
         <button id="restart-pulse" type="button">Повторить ритм</button>
+      </fieldset>
+      <fieldset id="lung-controls" hidden disabled>
+        <legend>Дыхание</legend>
+        <select id="breath" aria-label="Дыхание">
+          <option value="steady">Ровное дыхание</option>
+          <option value="panic">Паника</option>
+          <option value="weak">Поверхностное дыхание</option>
+          <option value="irregular">Дыхание со сбоями</option>
+          <option value="last">Последние вдохи</option>
+          <option value="stopped">Остановка</option>
+        </select>
+        <button id="restart-breath" type="button">Повторить дыхание</button>
       </fieldset>
     </section>
     <section class="panel" aria-labelledby="link-title">

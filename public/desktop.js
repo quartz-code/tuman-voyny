@@ -1,6 +1,6 @@
 'use strict';
 
-const updateSound = configureHeartSound(document.querySelector('#effect-sound'));
+const updateSound = configureEffectSound(document.querySelector('#effect-sound'));
 const joinForm = document.querySelector('#join');
 const controls = document.querySelector('#controls');
 const connection = document.querySelector('#connection');
@@ -42,12 +42,14 @@ browserEye.addEventListener('load', () => { if (!native) output(frame); });
 
 function updateOverlay(blink = false) {
   const heart = scene.effect === 'heart';
-  const clientNeedsUpdate = native && native.asciiVersion !== 1 && heart;
+  const clientNeedsUpdate = native && (
+    (heart && native.asciiVersion !== 1) || (scene.effect === 'lungs' && native.lungsVersion !== 1)
+  );
   frame = {
     type: 'scene', visible: scene.visible && !paused && !dismissed && !clientNeedsUpdate,
-    mode: scene.mode, blink, effect: scene.effect, pulse: scene.pulse, heartSince: scene.heartSince,
+    mode: scene.mode, blink, effect: scene.effect, pulse: scene.pulse, heartSince: scene.heartSince, breath: scene.breath, breathSince: scene.breathSince,
   };
-  if (scene.visible && clientNeedsUpdate) connection.textContent = 'Для сердца нужен клиент 0.5.0 или новее.';
+  if (scene.visible && clientNeedsUpdate) connection.textContent = 'Для этого эффекта обновите клиент.';
   else if (events?.readyState === EventSource.OPEN) connection.textContent = 'Вы в комнате.';
   updateSound(frame);
   output(frame);
@@ -105,7 +107,7 @@ async function startCamera() {
     }
     if (!cameraStream) return;
     cameraTimer = setInterval(() => {
-      if (tracker && frame.visible && frame.effect !== 'heart' && frame.mode === 'follow') {
+      if (tracker && frame.visible && (frame.effect ?? 'eye') === 'eye' && frame.mode === 'follow') {
         const point = tracker();
         if (point) output({ type: 'point', ...point });
       }
