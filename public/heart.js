@@ -1,6 +1,5 @@
 'use strict';
 
-const HEART_GLYPHS = ' .,:;i+o*x%#@';
 const gaussian = (value, center, width) => Math.exp(-(((value - center) / width) ** 2));
 
 class HeartEffect {
@@ -12,8 +11,8 @@ class HeartEffect {
     this.sample = document.createElement('canvas');
     this.sampler = this.sample.getContext('2d', { willReadFrequently: true });
     this.atlas = document.createElement('canvas');
-    this.ink = this.atlas.getContext('2d');
-    this.background = document.createElement('canvas');
+    this.interference = new AsciiInterference();
+    this.ramp = reducedMotion ? ASCII_SOFT : ASCII_RAW;
     this.reducedMotion = reducedMotion;
     this.cue('steady', 0, true);
   }
@@ -32,56 +31,39 @@ class HeartEffect {
   resize(width, height) {
     this.width = width;
     this.height = height;
-    this.cellHeight = Math.max(5, Math.round(height / 126));
-    this.cellWidth = Math.ceil(this.cellHeight * .64);
-    const size = Math.min(height * .96, width * .88 * this.sprite.height / this.sprite.width);
-    this.rows = Math.max(1, Math.floor(size / this.cellHeight));
-    this.columns = Math.max(1, Math.floor(size * this.sprite.width / this.sprite.height / this.cellWidth));
+    this.cellWidth = Math.max(4, Math.round(width / 216));
+    this.cellHeight = Math.round(this.cellWidth * 1.48);
+    this.rows = Math.ceil(height / this.cellHeight);
+    this.columns = Math.ceil(width / this.cellWidth);
     this.sample.width = this.columns;
     this.sample.height = this.rows;
     this.sampler.imageSmoothingQuality = 'high';
-    this.left = Math.round((width - this.columns * this.cellWidth) / 2);
-    this.top = Math.round((height - this.rows * this.cellHeight) / 2);
-    this.drawWidth = this.columns * this.cellWidth;
-    this.drawHeight = this.rows * this.cellHeight;
-    this.body.height = Math.min(780, this.drawHeight);
-    this.body.width = Math.max(1, Math.round(this.body.height * this.drawWidth / this.drawHeight));
+    const scale = Math.min(height * 1.05 / this.sprite.height, width * .77 / this.sprite.width);
+    const subjectHeight = this.sprite.height * scale;
+    const subjectWidth = this.sprite.width * scale * 1.21;
+    this.body.height = Math.max(1, Math.round(Math.min(650, subjectHeight)));
+    this.body.width = Math.max(1, Math.round(this.body.height * subjectWidth / subjectHeight));
+    this.subjectWidth = subjectWidth / this.cellWidth;
+    this.subjectHeight = subjectHeight / this.cellHeight;
+    this.inkField = new Float32Array(this.rows * this.columns);
+    this.grain = new Float32Array(this.inkField.length);
+    buildAsciiAtlas(this.atlas, this.cellWidth, this.cellHeight, Math.round(this.cellHeight * 1.08),
+      this.ramp, ASCII_ACCENT, this.reducedMotion);
 
-    this.atlas.width = this.cellWidth * HEART_GLYPHS.length;
-    this.atlas.height = this.cellHeight * 24;
-    this.ink.font = `bold ${this.cellHeight}px Consolas, "Courier New", monospace`;
-    this.ink.textBaseline = 'middle';
-    this.ink.textAlign = 'center';
-    for (let i = 0; i < 24; i++) {
-      const t = i / 23;
-      this.ink.fillStyle = `rgb(${Math.round(43 + 186 * t)}, ${Math.round(12 + 174 * t ** 2.45)}, ${Math.round(17 + 151 * t ** 2)})`;
-      for (let j = 1; j < HEART_GLYPHS.length; j++) {
-        this.ink.fillText(HEART_GLYPHS[j], this.cellWidth * (j + .5), this.cellHeight * (i + .52));
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.columns; x++) {
+        const i = y * this.columns + x;
+        const horizontal = x / this.columns;
+        const vertical = y / this.rows;
+        const streaks = asciiCloud(x / 29 + y / 16, y / 5.2, 8);
+        const stipple = asciiCloud(x / 7.6, y / 3.3, 5);
+        const edge = Math.max(
+          gaussian(horizontal, .20, .22) * gaussian(vertical, .83, .25),
+          gaussian(horizontal, .76, .23) * gaussian(vertical, .19, .23),
+        );
+        this.grain[i] = asciiHash(x, y, 2);
+        this.inkField[i] = edge * (streaks * .58 + stipple * .30 + this.grain[i] * .12);
       }
-    }
-    this.drawBackground(width, height);
-  }
-
-  drawBackground(width, height) {
-    this.background.width = width;
-    this.background.height = height;
-    const bg = this.background.getContext('2d', { alpha: false });
-    const radius = Math.max(width, height) * .66;
-    const falloff = bg.createRadialGradient(width * .50, height * .44, 0, width * .50, height * .44, radius);
-    falloff.addColorStop(0, '#170c0e');
-    falloff.addColorStop(.38, '#0f080a');
-    falloff.addColorStop(.75, '#060405');
-    falloff.addColorStop(1, '#050203');
-    bg.fillStyle = falloff;
-    bg.fillRect(0, 0, width, height);
-    let seed = 39607;
-    for (let i = 0; i < 3200; i++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const x = seed / 4294967296 * width;
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const y = seed / 4294967296 * height;
-      bg.fillStyle = i % 4 === 0 ? '#3d262821' : '#936f7813';
-      bg.fillRect(x, y, i % 11 === 0 ? 2 : 1, 1);
     }
   }
 
@@ -124,80 +106,87 @@ class HeartEffect {
       }
     }
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
-    const lightX = width * (.27 + motion.torque * .15 * amount);
-    const lightY = height * (.32 - motion.left * .065 * amount);
-    const shadow = ctx.createRadialGradient(lightX, lightY, 8, lightX, lightY, height * .80);
-    shadow.addColorStop(0, 'rgba(23, 9, 13, .04)');
-    shadow.addColorStop(.52, 'rgba(12, 3, 5, .15)');
-    shadow.addColorStop(1, 'rgba(7, 2, 4, .68)');
-    ctx.fillStyle = shadow;
-    ctx.fillRect(0, 0, width, height);
-
-    const reflected = ctx.createRadialGradient(width * .70, height * .52, 5 * amount,
-      width * .70, height * .52, height * .34);
-    reflected.addColorStop(0, `rgba(238, 120, 97, ${.05 + motion.impulse * .21 * amount})`);
-    reflected.addColorStop(1, 'rgba(238, 120, 97, 0)');
-    ctx.fillStyle = reflected;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-
-    this.sampler.clearRect(0, 0, this.columns, this.rows);
-    this.sampler.drawImage(body, 0, 0, this.columns, this.rows);
-    return this.sampler.getImageData(0, 0, this.columns, this.rows).data;
+    const grid = this.sampler;
+    grid.clearRect(0, 0, this.columns, this.rows);
+    grid.save();
+    const aspect = this.cellWidth / this.cellHeight;
+    const pressure = this.reducedMotion ? .28 : 1;
+    grid.translate(this.columns * .50, this.rows * .53 - motion.left * .58 * pressure);
+    grid.scale(1 / aspect, 1);
+    grid.rotate(-.207 + motion.torque * .071 * pressure);
+    grid.scale(aspect, 1);
+    const depth = 1 + .057 * motion.impulse * motion.tension * pressure;
+    grid.scale(depth, depth);
+    grid.drawImage(body, -this.subjectWidth / 2, -this.subjectHeight * .54, this.subjectWidth, this.subjectHeight);
+    grid.restore();
+    return grid.getImageData(0, 0, this.columns, this.rows).data;
   }
 
   draw(ctx, width, height, now) {
-    ctx.fillStyle = '#050203';
+    ctx.fillStyle = '#030304';
     ctx.fillRect(0, 0, width, height);
     if (!this.sprite.complete || !this.sprite.naturalWidth) return;
     if (this.width !== width || this.height !== height) this.resize(width, height);
 
     const motion = heartMotion(this.profile, Math.max(0, now - this.start) / 1000);
-    const mix = clampHeart((now - this.transition) / 260, 0, 1);
+    const mix = clampHeart((now - this.transition) / 245, 0, 1);
     if (mix < 1 && this.previous) {
       for (const key of Object.keys(motion)) motion[key] = this.previous[key] * (1 - mix) + motion[key] * mix;
     }
     this.motion = motion;
 
-    const visibility = this.appearing ? .20 + .80 * clampHeart((now - this.transition) / 540, 0, 1) : 1;
-    const movement = this.reducedMotion ? .24 : 1;
-    const exposure = this.reducedMotion ? (motion.exposure + this.profile.exposure) / 2 : motion.exposure;
+    const age = Math.max(0, now - this.transition);
+    const visibility = this.appearing ? .20 + .80 * clampHeart(age / 380, 0, 1) : 1;
     const pixels = this.drawBody(motion);
-    const { cellWidth, cellHeight, columns, rows, left, top } = this;
-    const centerX = left + this.drawWidth / 2;
-    const centerY = top + this.drawHeight * .38;
+    const { cellWidth, cellHeight, columns, rows, inkField, grain } = this;
+    const maxGlyph = this.ramp.length - 1;
+    const exposure = (this.reducedMotion ? (motion.exposure + this.profile.exposure) / 2 : motion.exposure);
+    const gain = .69 + .60 * exposure;
+    const step = ASCII_LEVELS - 1;
 
-    ctx.drawImage(this.background, 0, 0);
-    ctx.save();
-    ctx.translate(centerX, centerY - motion.left * height * .005 * movement);
-    ctx.rotate((motion.torque * .037 - motion.recoil * .012) * movement);
-    const zoom = 1 + .014 * motion.impulse * motion.tension * movement;
-    ctx.scale(zoom, zoom);
-    ctx.translate(-centerX, -centerY);
-
-    ctx.globalAlpha = visibility * (.28 + exposure * .36);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.body, left, top, this.drawWidth, this.drawHeight);
-
-    ctx.globalAlpha = visibility * (.50 + .23 * motion.tension);
-    const maxGlyph = HEART_GLYPHS.length - 1;
+    ctx.imageSmoothingEnabled = false;
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < columns; x++) {
-        const i = 4 * (y * columns + x);
-        const alpha = pixels[i + 3] / 255;
-        if (alpha < .19) continue;
-        const light = (.42 * pixels[i] + .44 * pixels[i + 1] + .14 * pixels[i + 2]) / 255;
-        const value = clampHeart(light ** .69 * (.58 + .53 * alpha) * (exposure + .26), 0, 1);
-        const grain = (((x * 93 + y * 151) % 97) / 97 - .5) * .065;
-        const glyph = clampHeart(Math.round((value + grain) * maxGlyph), 0, maxGlyph);
-        if (!glyph) continue;
-        const color = Math.round((value ** .81) * 23);
-        ctx.drawImage(this.atlas, glyph * cellWidth, color * cellHeight, cellWidth, cellHeight,
-          left + x * cellWidth, top + y * cellHeight, cellWidth, cellHeight);
+        const idx = y * columns + x;
+        const p = idx * 4;
+        const alpha = pixels[p + 3] / 255;
+        const noise = grain[idx] - .5;
+        let density;
+        let palette;
+        if (alpha < .19) {
+          const field = inkField[idx] + noise * .12;
+          if (field < .245) continue;
+          density = clampHeart((field - .24) * (1.25 + exposure) + .09, 0, .72);
+          palette = field > .50 && grain[idx] > .15
+            ? Math.round(step * clampHeart(.20 + density, 0, .87))
+            : ASCII_LEVELS + Math.round(step * density * .62);
+        } else {
+          const red = pixels[p], green = pixels[p + 1], blue = pixels[p + 2];
+          const light = (.39 * red + .48 * green + .13 * blue) / 255;
+          const softWhite = clampHeart((light - .125) / .45, 0, 1);
+          const cut = grain[idx] > .968 && light < .42 ? .52 : 1;
+          const line = (y % 5 === 1 ? .94 : 1) * cut;
+          density = clampHeart((.15 + .77 * softWhite ** .84 + noise * .18) * alpha * gain * line, 0, 1);
+          if (light > .355 || (light > .255 && grain[idx] > .64)) {
+            const chalk = clampHeart(.31 + .78 * softWhite * gain + noise * .13, 0, 1);
+            palette = Math.round(step * chalk);
+          } else if (light > .225 && red - green < 93) {
+            palette = ASCII_LEVELS * 2 + Math.round(step * clampHeart(softWhite * gain, 0, .77));
+          } else {
+            palette = ASCII_LEVELS + Math.round(step * clampHeart(.35 + softWhite * gain, 0, .93));
+          }
+        }
+        const glyph = Math.floor(density * visibility * maxGlyph);
+        if (glyph < 2) continue;
+        ctx.drawImage(this.atlas, glyph * cellWidth, palette * cellHeight, cellWidth, cellHeight,
+          x * cellWidth, y * cellHeight, cellWidth, cellHeight);
       }
     }
-    ctx.restore();
+
+    if (!this.reducedMotion) {
+      const wake = this.appearing && this.profile !== HEART_PROFILES.stopped ? heartEnvelope(age, 97, 90, 113) * .54 : 0;
+      const surge = clampHeart((motion.impulse - .47) * 1.55, 0, .94);
+      this.interference.draw(ctx, width, height, Math.max(wake, surge), Math.floor(now / 70), cellHeight);
+    }
   }
 }

@@ -42,12 +42,12 @@ browserEye.addEventListener('load', () => { if (!native) output(frame); });
 
 function updateOverlay(blink = false) {
   const heart = scene.effect === 'heart';
-  const clientNeedsUpdate = native && native.heartVersion !== 2 && heart;
+  const clientNeedsUpdate = native && native.asciiVersion !== 1 && heart;
   frame = {
     type: 'scene', visible: scene.visible && !paused && !dismissed && !clientNeedsUpdate,
     mode: scene.mode, blink, effect: scene.effect, pulse: scene.pulse, heartSince: scene.heartSince,
   };
-  if (scene.visible && clientNeedsUpdate) connection.textContent = 'Для сердца нужен клиент 0.4.0 или новее.';
+  if (scene.visible && clientNeedsUpdate) connection.textContent = 'Для сердца нужен клиент 0.5.0 или новее.';
   else if (events?.readyState === EventSource.OPEN) connection.textContent = 'Вы в комнате.';
   updateSound(frame);
   output(frame);

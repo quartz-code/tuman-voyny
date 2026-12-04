@@ -23,6 +23,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<script src="ascii-style.js"></script>
 <script src="heart-pulse.js"></script>
 <script src="heart.js"></script>
 <script>
@@ -35,6 +36,7 @@
   let gazeMode = 'follow';
   let effect = 'eye';
   let heart;
+  const interference = new AsciiInterference();
   const motionReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Wallpaper Engine customizable properties
@@ -54,13 +56,10 @@
   if (campaign) {
     cfg.asciiDetail = 220;
     cfg.audioReactive = false;
-    cfg.antiFlicker = true;
+    cfg.antiFlicker = motionReduced;
   }
 
-  // Rich 57-char raw code/ink ramp + silky eye-friendly minimal ramp for Soft / No-Flicker Mode
-  const RAMP_RAW  = " .'`^,:;i!l><~+-_?][}{1)(|/tfjrxnvczXJCLQ0OZmwq*#MW&8%B@$";
-  const RAMP_SOFT = " .·:-=+*#%@";
-  let activeRamp = RAMP_RAW;
+  let activeRamp = ASCII_RAW;
   let activeRampLen = activeRamp.length;
 
   const CODE_BG = [
@@ -79,55 +78,15 @@
   const PAL_GRAY = 16;   // rows 0..15: chalk-white & sclera grayscale
   const PAL_ACC  = 16;   // rows 16..31: rich accent/crimson tones
   const PAL_MIX  = 16;   // rows 32..47: bright accent-to-white blend (iris fibers, veins)
-  const PAL_TOTAL = PAL_GRAY + PAL_ACC + PAL_MIX;
   const atlasCanvas = document.createElement("canvas");
-  const atlasCtx = atlasCanvas.getContext("2d");
   let atlasCellW = 6, atlasCellH = 9;
 
   function buildGlyphAtlas() {
-    activeRamp = cfg.antiFlicker ? RAMP_SOFT : RAMP_RAW;
+    activeRamp = cfg.antiFlicker ? ASCII_SOFT : ASCII_RAW;
     activeRampLen = activeRamp.length;
     atlasCellW = Math.max(4, Math.ceil(CELL_W));
     atlasCellH = Math.max(6, Math.ceil(CELL_H));
-    atlasCanvas.width = activeRampLen * atlasCellW;
-    atlasCanvas.height = PAL_TOTAL * atlasCellH;
-
-    atlasCtx.clearRect(0, 0, atlasCanvas.width, atlasCanvas.height);
-    atlasCtx.font = `${cfg.antiFlicker ? "" : "bold "}${FONT_SIZE}px Consolas, "Courier New", monospace`;
-    atlasCtx.textBaseline = "top";
-    atlasCtx.textAlign = "left";
-
-    const [ar, ag, ab] = cfg.accent;
-    const dim = cfg.antiFlicker ? 0.78 : 1.0;
-
-    for (let p = 0; p < PAL_TOTAL; p++) {
-      let r = 0, g = 0, b = 0;
-      if (p < PAL_GRAY) {
-        // Cold xerox chalk-silver grayscale (gentler in Soft Mode)
-        const k = (0.16 + (p / (PAL_GRAY - 1)) * 0.78) * dim;
-        r = k * 0.95; g = k * 0.96; b = k * 0.99;
-      } else if (p < PAL_GRAY + PAL_ACC) {
-        // Deep, moody dried-blood crimson (no neon overboost!)
-        const idx = p - PAL_GRAY;
-        const k = (0.14 + (idx / (PAL_ACC - 1)) * 0.88) * (cfg.antiFlicker ? 0.86 : 1.0);
-        r = Math.min(1, ar * k);
-        g = Math.min(1, (ag + 0.015) * k);
-        b = Math.min(1, (ab + 0.020) * k);
-      } else {
-        // Clean muted crimson -> cold chalk-silver transition
-        const idx = p - (PAL_GRAY + PAL_ACC);
-        const m = idx / (PAL_MIX - 1);
-        r = Math.min(1, (ar * 0.94 * (1 - m) + 0.88 * m) * dim);
-        g = Math.min(1, ((ag + 0.02) * (1 - m) + 0.89 * m) * dim);
-        b = Math.min(1, ((ab + 0.025) * (1 - m) + 0.92 * m) * dim);
-      }
-
-      atlasCtx.fillStyle = `rgb(${(r * 255) | 0},${(g * 255) | 0},${(b * 255) | 0})`;
-      const py = p * atlasCellH;
-      for (let i = 1; i < activeRampLen; i++) {
-        atlasCtx.fillText(activeRamp[i], i * atlasCellW, py);
-      }
-    }
+    buildAsciiAtlas(atlasCanvas, atlasCellW, atlasCellH, FONT_SIZE, activeRamp, cfg.accent, cfg.antiFlicker);
   }
 
   window.wallpaperPropertyListener = {
@@ -392,7 +351,10 @@
           heart ??= new HeartEffect(motionReduced);
           heart.cue(message.pulse, message.heartSince, !wasHeartVisible);
         }
-        if (message.blink) blinkT = 0;
+        if (message.blink) {
+          blinkT = 0;
+          glitchPulse = .84;
+        }
       }
       if (message.type === 'point' && Number.isFinite(message.x) && Number.isFinite(message.y)) {
         updatePointer((message.x + 1) * innerWidth / 2, (message.y + 1) * innerHeight / 2);
@@ -755,6 +717,9 @@
       }
     }
 
+    if (!cfg.antiFlicker && glitchPulse > .10) {
+      interference.draw(ctx, W, H, glitchPulse, Math.floor(nowMs / 58), ch);
+    }
     requestAnimationFrame(frame);
   }
 
