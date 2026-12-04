@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 const mint = () => randomBytes(18).toString('base64url');
 const effects = new Set(['eye', 'heart']);
-const pulses = new Set(['steady', 'panic', 'weak', 'irregular', 'last', 'stopped']);
+const pulses = new Set(['steady', 'rising', 'panic', 'weak', 'irregular', 'last', 'stopped']);
 const modes = new Set(['follow', 'stare', 'wander']);
 const hostPassphrase = process.env.HOST_PASSPHRASE;
 

@@ -8,6 +8,8 @@
   <script defer src="/vendor/pico.js"></script>
   <script defer src="/face.js"></script>
   <script defer src="/room-events.js"></script>
+  <script defer src="/heart-pulse.js"></script>
+  <script defer src="/heart-audio.js"></script>
   <script defer src="/desktop.js"></script>
 </head>
 <body class="master">
@@ -25,7 +27,8 @@
         <button id="hide" hidden>Свернуть в трей</button>
         <video id="preview" class="camera-preview" playsinline autoplay muted hidden></video>
         <p>Если включить камеру, мастер увидит прямой эфир. Положение лица определяется на этом устройстве.</p>
-        <button id="camera" aria-pressed="false">Включить камеру для мастера</button>
+        <button id="effect-sound" aria-pressed="false">Включить звук эффектов</button>
+      <button id="camera" aria-pressed="false">Включить камеру для мастера</button>
         <p id="camera-status" role="status"></p>
       </section>
       <button id="leave" hidden>Выйти из комнаты</button>

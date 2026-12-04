@@ -1,5 +1,6 @@
 'use strict';
 
+const updateSound = configureHeartSound(document.querySelector('#effect-sound'));
 const joinForm = document.querySelector('#join');
 const controls = document.querySelector('#controls');
 const connection = document.querySelector('#connection');
@@ -27,6 +28,7 @@ let scene = { visible: false, mode: 'follow', blink: 0 };
 let lastBlink = null;
 let frame = { type: 'scene', visible: false, mode: 'follow', blink: false };
 let paused = false;
+let dismissed = false;
 
 function output(message) {
   if (native) {
@@ -40,13 +42,14 @@ browserEye.addEventListener('load', () => { if (!native) output(frame); });
 
 function updateOverlay(blink = false) {
   const heart = scene.effect === 'heart';
-  const clientNeedsUpdate = native && native.sceneVersion !== 2 && heart;
+  const clientNeedsUpdate = native && native.heartVersion !== 2 && heart;
   frame = {
-    type: 'scene', visible: scene.visible && !paused && !clientNeedsUpdate,
+    type: 'scene', visible: scene.visible && !paused && !dismissed && !clientNeedsUpdate,
     mode: scene.mode, blink, effect: scene.effect, pulse: scene.pulse, heartSince: scene.heartSince,
   };
-  if (scene.visible && clientNeedsUpdate) connection.textContent = 'Для сердца нужен клиент 0.3.0 или новее.';
+  if (scene.visible && clientNeedsUpdate) connection.textContent = 'Для сердца нужен клиент 0.4.0 или новее.';
   else if (events?.readyState === EventSource.OPEN) connection.textContent = 'Вы в комнате.';
+  updateSound(frame);
   output(frame);
 }
 
@@ -155,6 +158,7 @@ function connectEvents() {
         const blink = lastBlink !== null && next.blink > lastBlink;
         lastBlink = next.blink;
         scene = next;
+        dismissed = false;
         updateOverlay(blink);
       },
     },
@@ -189,6 +193,7 @@ suspend.addEventListener('click', () => {
   updateOverlay();
 });
 if (native) {
+  native.onDismiss?.(() => { dismissed = true; updateOverlay(); });
   hide.hidden = false;
   leave.hidden = false;
   hide.addEventListener('click', () => native.hide());

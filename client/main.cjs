@@ -134,7 +134,10 @@ function createWindows() {
   tray.on('click', showControl);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Открыть клиент', click: showControl },
-    { label: 'Скрыть текущий эффект', click: resetOverlay },
+    { label: 'Скрыть текущий эффект', click: () => {
+      resetOverlay();
+      control.webContents.send('dismiss-effect');
+    } },
     { label: 'Выйти из приложения', click: () => { quit = true; app.quit(); } },
   ]));
   overlay.loadFile(eyeFile, { query: { campaign: '1' } }).catch(console.error);
