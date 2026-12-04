@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Туман Войны · Экран игрока</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vendor/pico.js"></script>
+  <script defer src="/face.js"></script>
+  <script defer src="/player.js"></script>
+</head>
+<body class="player">
+  <iframe id="eye" title="Анимация глаза" src="/eye.html?campaign" tabindex="-1" aria-hidden="true"></iframe>
+  <details id="settings">
+    <summary aria-label="Настройки экрана" title="Настройки экрана">⚙</summary>
+    <div class="settings-content">
+      <p id="connection" role="status">Подключение…</p>
+      <button id="floating" hidden>Окно поверх игры</button>
+      <button id="fullscreen">Во весь экран</button>
+      <button id="camera" aria-pressed="false">Включить слежение камерой</button>
+      <p id="window-status" role="status"></p>
+      <p id="camera-status" role="status">Глаз следует за курсором. Видео при включении камеры обрабатывается в этом окне.</p>
+    </div>
+  </details>
+</body>
+</html>

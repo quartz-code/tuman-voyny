@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Туман Войны · Пульт мастера</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/room-events.js"></script>
+  <script defer src="/host-live.js"></script>
+  <script defer src="/master.js"></script>
+</head>
+<body class="master">
+  <main>
+    <p class="campaign">Туман Войны</p>
+    <h1>Пульт мастера</h1>
+    <section class="panel" aria-labelledby="eye-title">
+      <header>
+        <h2 id="eye-title">Глаз</h2>
+        <span id="visibility" class="indicator">Скрыт</span>
+      </header>
+      <div class="actions">
+        <button id="toggle" class="primary" disabled>Показать глаз</button>
+        <button id="blink" disabled>Моргнуть</button>
+        <button id="hide-all" hidden>Скрыть у всех</button>
+      </div>
+      <label class="target">Получатель <select id="target"><option value="">Вся группа</option></select></label>
+      <fieldset id="modes" disabled>
+        <legend>Взгляд</legend>
+        <label><input type="radio" name="mode" value="follow" checked><span>Следить</span></label>
+        <label><input type="radio" name="mode" value="stare"><span>Смотреть прямо</span></label>
+        <label><input type="radio" name="mode" value="wander"><span>Блуждать</span></label>
+      </fieldset>
+    </section>
+    <section class="panel" aria-labelledby="link-title">
+      <h2 id="link-title">Экран игрока</h2>
+      <div class="link-row">
+        <input id="viewer" type="url" aria-label="Ссылка для игроков" readonly>
+        <button id="copy" disabled>Копировать</button>
+      </div>
+      <a id="open" target="_blank" rel="noopener noreferrer" hidden>Открыть для проверки ↗</a>
+    </section>
+    <section class="panel" aria-labelledby="camera-title">
+      <h2 id="camera-title">Игроки и камеры</h2>
+      <p id="players-status">Игроки появятся здесь после подключения.</p>
+      <div id="player-cards" class="player-cards"></div>
+    </section>
+    <form id="host-auth" hidden>
+      <label>Код мастера <input type="password" id="passphrase" autocomplete="current-password"></label>
+      <button>Создать комнату</button>
+    </form>
+    <p id="status" role="status">Подключение…</p>
+    <button id="new-room" hidden>Создать новую комнату</button>
+  </main>
+</body>
+</html>

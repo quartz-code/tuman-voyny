@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Туман Войны · Игрок</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vendor/pico.js"></script>
+  <script defer src="/face.js"></script>
+  <script defer src="/room-events.js"></script>
+  <script defer src="/desktop.js"></script>
+</head>
+<body class="master">
+  <main>
+    <p class="campaign">Туман Войны</p>
+    <h1>Подключение</h1>
+    <section class="panel">
+      <form class="join" id="join">
+        <label>Имя для мастера <input id="name" maxlength="40" required autocomplete="nickname"></label>
+        <button type="submit" class="primary">Войти в комнату</button>
+      </form>
+      <p id="connection" role="status"></p>
+      <section id="controls" hidden>
+        <button id="suspend">Отключить эффекты</button>
+        <button id="hide" hidden>Свернуть в трей</button>
+        <video id="preview" class="camera-preview" playsinline autoplay muted hidden></video>
+        <p>Если включить камеру, мастер увидит прямой эфир. Положение лица определяется на этом устройстве.</p>
+        <button id="camera" aria-pressed="false">Включить камеру для мастера</button>
+        <p id="camera-status" role="status"></p>
+      </section>
+      <button id="leave" hidden>Выйти из комнаты</button>
+    </section>
+    <iframe src="/eye.html?campaign" id="browser-eye" title="Эффект кампании" hidden></iframe>
+  </main>
+</body>
+</html>
