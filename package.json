@@ -1,0 +1,14 @@
+{
+  "name": "tuman-voyny",
+  "productName": "Туман Войны",
+  "version": "0.2.1",
+  "private": true,
+  "main": "client/main.cjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "desktop": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  }
+}
