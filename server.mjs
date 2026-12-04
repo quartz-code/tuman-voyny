@@ -14,6 +14,8 @@ const staticFiles = new Map([
   ['/room-events.js', ['room-events.js', 'text/javascript']],
   ['/host-live.js', ['host-live.js', 'text/javascript']],
   ['/face.js', ['face.js', 'text/javascript']],
+  ['/heart.js', ['heart.js', 'text/javascript']],
+  ['/heart.webp', ['heart.webp', 'image/webp']],
   ['/eye.html', ['eye.html', 'text/html']],
   ['/master.js', ['master.js', 'text/javascript']],
   ['/player.js', ['player.js', 'text/javascript']],

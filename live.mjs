@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 
 const mint = () => randomBytes(18).toString('base64url');
+const effects = new Set(['eye', 'heart']);
+const pulses = new Set(['steady', 'panic', 'weak', 'irregular', 'last', 'stopped']);
 const modes = new Set(['follow', 'stare', 'wander']);
 const hostPassphrase = process.env.HOST_PASSPHRASE;
 
@@ -20,24 +22,33 @@ function updateMaster(room) {
   publish(room.hosts, 'players', { state: room.state, players: list(room) });
 }
 
-function patch(state, command) {
-  if (typeof command?.visible === 'boolean') state.visible = command.visible;
-  else if (modes.has(command?.mode)) state.mode = command.mode;
-  else if (command?.blink === true && state.visible) state.blink++;
+function patch(state, command, cueTime) {
+  if (typeof command?.visible === 'boolean') {
+    if ('effect' in command && !effects.has(command.effect)) return false;
+    const effect = command.effect ?? state.effect;
+    if (command.visible && effect === 'heart' && (!state.visible || state.effect !== effect)) {
+      state.heartSince = cueTime;
+    }
+    state.visible = command.visible;
+    state.effect = effect;
+  } else if (pulses.has(command?.pulse)) {
+    state.pulse = command.pulse;
+    state.heartSince = cueTime;
+  } else if (modes.has(command?.mode)) state.mode = command.mode;
+  else if (command?.blink === true && state.visible && state.effect === 'eye') state.blink++;
   else return false;
   return true;
 }
 
 function updateScene(room, command, target) {
+  const cueTime = Date.now();
   if (target) {
-    if (!patch(target.state, command)) return false;
+    if (!patch(target.state, command, cueTime)) return false;
     publish(target.streams, 'scene', target.state);
   } else {
-    if (!patch(room.state, command)) return false;
+    if (!patch(room.state, command, cueTime)) return false;
     for (const player of room.players.values()) {
-      if (command.blink && !player.state.visible) continue;
-      patch(player.state, command);
-      publish(player.streams, 'scene', player.state);
+      if (patch(player.state, command, cueTime)) publish(player.streams, 'scene', player.state);
     }
     const message = 'data: ' + JSON.stringify(room.state) + '\n\n';
     for (const stream of room.streams) if (!stream.write(message)) stream.destroy();
@@ -77,7 +88,7 @@ async function readFrame(request) {
 }
 
 export function makeRoom() {
-  const state = { visible: false, mode: 'follow', blink: 0 };
+  const state = { visible: false, effect: 'eye', mode: 'follow', blink: 0, pulse: 'steady', heartSince: 0 };
   return { masterKey: mint(), viewerKey: mint(), state, streams: new Set(), hosts: new Set(), players: new Map(), touched: Date.now() };
 }
 
