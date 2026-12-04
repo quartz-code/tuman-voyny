@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 
 const mint = () => randomBytes(18).toString('base64url');
-const effects = new Set(['eye', 'heart']);
+const effects = new Set(['eye', 'heart', 'lungs']);
+const breaths = new Set(['steady', 'panic', 'weak', 'irregular', 'last', 'stopped']);
 const pulses = new Set(['steady', 'rising', 'panic', 'weak', 'irregular', 'last', 'stopped']);
 const modes = new Set(['follow', 'stare', 'wander']);
 const hostPassphrase = process.env.HOST_PASSPHRASE;
@@ -26,11 +27,15 @@ function patch(state, command, cueTime) {
   if (typeof command?.visible === 'boolean') {
     if ('effect' in command && !effects.has(command.effect)) return false;
     const effect = command.effect ?? state.effect;
-    if (command.visible && effect === 'heart' && (!state.visible || state.effect !== effect)) {
-      state.heartSince = cueTime;
+    if (command.visible && (!state.visible || state.effect !== effect)) {
+      if (effect === 'heart') state.heartSince = cueTime;
+      if (effect === 'lungs') state.breathSince = cueTime;
     }
     state.visible = command.visible;
     state.effect = effect;
+  } else if (breaths.has(command?.breath)) {
+    state.breath = command.breath;
+    state.breathSince = cueTime;
   } else if (pulses.has(command?.pulse)) {
     state.pulse = command.pulse;
     state.heartSince = cueTime;
@@ -88,7 +93,7 @@ async function readFrame(request) {
 }
 
 export function makeRoom() {
-  const state = { visible: false, effect: 'eye', mode: 'follow', blink: 0, pulse: 'steady', heartSince: 0 };
+  const state = { visible: false, effect: 'eye', mode: 'follow', blink: 0, pulse: 'steady', heartSince: 0, breath: 'steady', breathSince: 0 };
   return { masterKey: mint(), viewerKey: mint(), state, streams: new Set(), hosts: new Set(), players: new Map(), touched: Date.now() };
 }
 

@@ -33,10 +33,43 @@ function scheduleHeartSound(context, output, samples, beat, index, at) {
   return source;
 }
 
-function configureHeartSound(button) {
+function makeBreathSamples(context) {
+  return [.94, 1.16].map((duration, side) => {
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+    const channel = buffer.getChannelData(0);
+    let seed = 58119 + side * 271;
+    let low = 0, middle = 0, silk = 0;
+    for (let i = 0; i < channel.length; i++) {
+      const t = i / channel.length;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const white = seed / 2147483648 - 1;
+      low += (white - low) * .026;
+      middle += (white - middle) * .14;
+      silk += (white - silk) * .36;
+      const envelope = Math.sin(Math.PI * t) ** (side === 0 ? 1.25 : 1.7);
+      const flutter = .88 + .08 * Math.sin(t * 43) + .04 * Math.sin(t * 88);
+      channel[i] = envelope * flutter * ((middle - low) * .89 + (silk - middle) * .21 + low * .50);
+    }
+    return buffer;
+  });
+}
+
+function scheduleBreathSound(context, output, samples, cycle, index, at) {
+  const source = context.createBufferSource();
+  const gain = context.createGain();
+  source.buffer = samples[index];
+  source.playbackRate.value = source.buffer.duration / (index ? cycle.outward : cycle.inward);
+  gain.gain.value = Math.min(.82, cycle.depth * (.46 + cycle.strain * .39) * (index ? .74 : 1));
+  source.connect(gain).connect(output);
+  source.start(at);
+  return source;
+}
+
+function configureEffectSound(button) {
   let context;
   let output;
-  let samples;
+  let heartSamples;
+  let breathSamples;
   let active;
   let playing = false;
   let timer;
@@ -57,16 +90,21 @@ function configureHeartSound(button) {
   function tick() {
     const elapsed = Math.max(0, performance.now() - active.start) / 1000;
     const now = context.currentTime;
-    const beat = heartBeatAt(active.profile, elapsed);
-    if (!beat) {
+    const isBreath = active.effect === 'lungs';
+    const segment = isBreath ? breathAt(active.profile, elapsed) : heartBeatAt(active.profile, elapsed);
+    if (!segment) {
       clearInterval(timer);
       timer = undefined;
       return;
     }
     const ahead = elapsed + .13;
-    for (const [index, time] of [beat.close, beat.release].entries()) {
+    const cues = isBreath ? [segment.from + .045, segment.exhale + .045] : [segment.close, segment.release];
+    for (const [index, time] of cues.entries()) {
       if (time <= lastEvent || time < elapsed - .027 || time > ahead) continue;
-      const source = scheduleHeartSound(context, output, samples, beat, index, now + Math.max(.002, time - elapsed));
+      const at = now + Math.max(.002, time - elapsed);
+      const source = isBreath
+        ? scheduleBreathSound(context, output, breathSamples ??= makeBreathSamples(context), segment, index, at)
+        : scheduleHeartSound(context, output, heartSamples ??= makeHeartSamples(context), segment, index, at);
       sounds.add(source);
       source.addEventListener('ended', () => sounds.delete(source), { once: true });
       lastEvent = time;
@@ -92,7 +130,6 @@ function configureHeartSound(button) {
           output = context.createGain();
           output.gain.value = .62;
           output.connect(context.destination);
-          samples = makeHeartSamples(context);
         }
         await context.resume();
         playing = context.state === 'running';
@@ -113,13 +150,17 @@ function configureHeartSound(button) {
   });
 
   return scene => {
-    const next = scene.visible && scene.effect === 'heart' ? heartProfile(scene.pulse) : null;
-    if (next === active?.profile && scene.heartSince === active.since) return;
+    const isBreath = scene.effect === 'lungs';
+    const next = scene.visible && (isBreath || scene.effect === 'heart')
+      ? (isBreath ? breathProfile(scene.breath) : heartProfile(scene.pulse)) : null;
+    const since = isBreath ? scene.breathSince : scene.heartSince;
+    if (active && next === active.profile && since === active.since) return;
     stop();
     active = next ? {
       profile: next,
-      since: scene.heartSince,
-      start: performance.now() - (scene.heartSince > 0 ? Math.max(0, Date.now() - scene.heartSince) : 0),
+      effect: scene.effect,
+      since,
+      start: performance.now() - (since > 0 ? Math.max(0, Date.now() - since) : 0),
     } : undefined;
     start();
   };

@@ -26,6 +26,8 @@
 <script src="ascii-style.js"></script>
 <script src="heart-pulse.js"></script>
 <script src="heart.js"></script>
+<script src="lung-breath.js"></script>
+<script src="lungs.js"></script>
 <script>
 (() => {
   const canvas = document.getElementById("c");
@@ -36,6 +38,7 @@
   let gazeMode = 'follow';
   let effect = 'eye';
   let heart;
+  let lungs;
   const interference = new AsciiInterference();
   const motionReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -343,13 +346,17 @@
           nextBlink = performance.now() * 0.001 + 5.5;
           blinkT = -1;
         }
-        const wasHeartVisible = sceneVisible && effect === 'heart';
+        const previous = sceneVisible ? effect : null;
         sceneVisible = message.visible;
         gazeMode = message.mode;
-        effect = message.effect === 'heart' ? 'heart' : 'eye';
+        effect = ['heart', 'lungs'].includes(message.effect) ? message.effect : 'eye';
         if (sceneVisible && effect === 'heart') {
           heart ??= new HeartEffect(motionReduced);
-          heart.cue(message.pulse, message.heartSince, !wasHeartVisible);
+          heart.cue(message.pulse, message.heartSince, previous !== 'heart');
+        }
+        if (sceneVisible && effect === 'lungs') {
+          lungs ??= new LungEffect(motionReduced);
+          lungs.cue(message.breath, message.breathSince, previous !== 'lungs');
         }
         if (message.blink) {
           blinkT = 0;
@@ -414,8 +421,8 @@
       return;
     }
 
-    if (effect === 'heart') {
-      heart.draw(ctx, W, H, nowMs);
+    if (effect !== 'eye') {
+      (effect === 'heart' ? heart : lungs).draw(ctx, W, H, nowMs);
       requestAnimationFrame(frame);
       return;
     }

@@ -1,6 +1,6 @@
 'use strict';
 
-const updateSound = configureHeartSound(document.querySelector('#effect-sound'));
+const updateSound = configureEffectSound(document.querySelector('#effect-sound'));
 const eye = document.querySelector('#eye');
 const settings = document.querySelector('#settings');
 const connection = document.querySelector('#connection');
@@ -31,9 +31,9 @@ function applyState(flash = false) {
   updateSound(state);
   sendToEye({
     type: 'scene', visible: state.visible, mode: state.mode, blink: flash,
-    effect: state.effect, pulse: state.pulse, heartSince: state.heartSince,
+    effect: state.effect, pulse: state.pulse, heartSince: state.heartSince, breath: state.breath, breathSince: state.breathSince,
   });
-  if (state.visible && state.effect !== 'heart' && state.mode === 'follow' && pointer && !foundFace) sendPointer(pointer);
+  if (state.visible && (state.effect ?? 'eye') === 'eye' && state.mode === 'follow' && pointer && !foundFace) sendPointer(pointer);
 }
 eye.addEventListener('load', () => applyState());
 
@@ -71,12 +71,12 @@ function movePointer(event) {
     x: event.clientX / this.innerWidth * 2 - 1,
     y: event.clientY / this.innerHeight * 2 - 1,
   };
-  if (state.visible && state.effect !== 'heart' && state.mode === 'follow' && !foundFace) sendPointer(pointer);
+  if (state.visible && (state.effect ?? 'eye') === 'eye' && state.mode === 'follow' && !foundFace) sendPointer(pointer);
 }
 window.addEventListener('pointermove', movePointer);
 
 function followFace() {
-  const point = state.visible && state.effect !== 'heart' && state.mode === 'follow' ? detector() : null;
+  const point = state.visible && (state.effect ?? 'eye') === 'eye' && state.mode === 'follow' ? detector() : null;
   if (point) sendPointer(point);
   else if (foundFace && pointer) sendPointer(pointer);
   foundFace = Boolean(point);
@@ -88,7 +88,7 @@ function stopCamera(message = 'Глаз следует за курсором.') 
   video.srcObject = null;
   stream = null;
   foundFace = false;
-  if (pointer && state.visible && state.effect !== 'heart' && state.mode === 'follow') sendPointer(pointer);
+  if (pointer && state.visible && (state.effect ?? 'eye') === 'eye' && state.mode === 'follow') sendPointer(pointer);
   cameraButton.setAttribute('aria-pressed', 'false');
   cameraButton.textContent = 'Включить слежение камерой';
   cameraStatus.textContent = message;
