@@ -39,7 +39,14 @@ function output(message) {
 browserEye.addEventListener('load', () => { if (!native) output(frame); });
 
 function updateOverlay(blink = false) {
-  frame = { type: 'scene', visible: scene.visible && !paused, mode: scene.mode, blink };
+  const heart = scene.effect === 'heart';
+  const clientNeedsUpdate = native && native.sceneVersion !== 2 && heart;
+  frame = {
+    type: 'scene', visible: scene.visible && !paused && !clientNeedsUpdate,
+    mode: scene.mode, blink, effect: scene.effect, pulse: scene.pulse, heartSince: scene.heartSince,
+  };
+  if (scene.visible && clientNeedsUpdate) connection.textContent = 'Для сердца нужен клиент 0.3.0 или новее.';
+  else if (events?.readyState === EventSource.OPEN) connection.textContent = 'Вы в комнате.';
   output(frame);
 }
 
@@ -95,7 +102,7 @@ async function startCamera() {
     }
     if (!cameraStream) return;
     cameraTimer = setInterval(() => {
-      if (tracker && frame.visible && frame.mode === 'follow') {
+      if (tracker && frame.visible && frame.effect !== 'heart' && frame.mode === 'follow') {
         const point = tracker();
         if (point) output({ type: 'point', ...point });
       }

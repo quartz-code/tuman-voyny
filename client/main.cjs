@@ -179,7 +179,12 @@ ipcMain.handle('confirm-camera', async event => {
 ipcMain.on('effect', (event, message) => {
   if (!fromRoom(event) || !message) return;
   if (message.type === 'scene' && typeof message.visible === 'boolean' && modes.has(message.mode)) {
-    state = { type: 'scene', visible: message.visible, mode: message.mode, blink: message.blink === true };
+    state = {
+      type: 'scene', visible: message.visible, mode: message.mode, blink: message.blink === true,
+      effect: message.effect === 'heart' ? 'heart' : 'eye',
+      pulse: typeof message.pulse === 'string' ? message.pulse : undefined,
+      heartSince: Number.isFinite(message.heartSince) ? message.heartSince : undefined,
+    };
     showOverlay();
   } else if (message.type === 'point' && overlayReady && state.visible
       && Number.isFinite(message.x) && Number.isFinite(message.y)) {

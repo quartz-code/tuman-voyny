@@ -23,6 +23,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<script src="heart.js"></script>
 <script>
 (() => {
   const canvas = document.getElementById("c");
@@ -31,6 +32,9 @@
   const campaign = new URLSearchParams(location.search).has('campaign') && (parent !== window || Boolean(window.tumanOverlay));
   let sceneVisible = !campaign;
   let gazeMode = 'follow';
+  let effect = 'eye';
+  let heart;
+  const motionReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Wallpaper Engine customizable properties
   const cfg = {
@@ -379,8 +383,14 @@
           nextBlink = performance.now() * 0.001 + 5.5;
           blinkT = -1;
         }
+        const wasHeartVisible = sceneVisible && effect === 'heart';
         sceneVisible = message.visible;
         gazeMode = message.mode;
+        effect = message.effect === 'heart' ? 'heart' : 'eye';
+        if (sceneVisible && effect === 'heart') {
+          heart ??= new HeartEffect(motionReduced);
+          heart.cue(message.pulse, message.heartSince, !wasHeartVisible);
+        }
         if (message.blink) blinkT = 0;
       }
       if (message.type === 'point' && Number.isFinite(message.x) && Number.isFinite(message.y)) {
@@ -437,6 +447,12 @@
     if (!sceneVisible) {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, W, H);
+      requestAnimationFrame(frame);
+      return;
+    }
+
+    if (effect === 'heart') {
+      heart.draw(ctx, W, H, nowMs);
       requestAnimationFrame(frame);
       return;
     }
