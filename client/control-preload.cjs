@@ -4,9 +4,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('tumanDesktop', {
   sceneVersion: 2,
+  heartVersion: 2,
   join: link => ipcRenderer.invoke('join', link),
   confirmCamera: () => ipcRenderer.invoke('confirm-camera'),
   frame: message => ipcRenderer.send('effect', message),
+  onDismiss: callback => ipcRenderer.on('dismiss-effect', () => callback()),
   hide: () => ipcRenderer.send('minimize-client'),
   leave: () => ipcRenderer.send('leave'),
 });
