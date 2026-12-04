@@ -1,0 +1,3 @@
+{$DOMAIN} {
+	reverse_proxy campaign:8787
+}

@@ -1,0 +1,30 @@
+services:
+  campaign:
+    image: node:24-alpine
+    user: node
+    init: true
+    working_dir: /campaign
+    command: ["node", "server.mjs"]
+    volumes:
+      - "..:/campaign:ro"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      HOST_PASSPHRASE: ${HOST_PASSPHRASE:?Set HOST_PASSPHRASE in .env}
+    restart: unless-stopped
+  https:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+    volumes:
+      - "./Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "certificates:/data"
+      - "caddy-config:/config"
+    restart: unless-stopped
+
+volumes:
+  certificates:
+  caddy-config:
