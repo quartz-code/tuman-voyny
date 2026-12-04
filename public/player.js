@@ -1,5 +1,6 @@
 'use strict';
 
+const updateSound = configureHeartSound(document.querySelector('#effect-sound'));
 const eye = document.querySelector('#eye');
 const settings = document.querySelector('#settings');
 const connection = document.querySelector('#connection');
@@ -27,6 +28,7 @@ function sendToEye(message) {
 }
 
 function applyState(flash = false) {
+  updateSound(state);
   sendToEye({
     type: 'scene', visible: state.visible, mode: state.mode, blink: flash,
     effect: state.effect, pulse: state.pulse, heartSince: state.heartSince,
