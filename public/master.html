@@ -15,7 +15,7 @@
     <h1>Пульт мастера</h1>
     <section class="panel" aria-labelledby="eye-title">
       <header>
-        <h2 id="eye-title">Глаз</h2>
+        <h2 id="eye-title">Эффекты</h2>
         <span id="visibility" class="indicator">Скрыт</span>
       </header>
       <div class="actions">
@@ -24,11 +24,28 @@
         <button id="hide-all" hidden>Скрыть у всех</button>
       </div>
       <label class="target">Получатель <select id="target"><option value="">Вся группа</option></select></label>
+      <fieldset id="effects" disabled>
+        <legend>Эффект</legend>
+        <label><input type="radio" name="effect" value="eye" checked><span>Глаз</span></label>
+        <label><input type="radio" name="effect" value="heart"><span>Сердце</span></label>
+      </fieldset>
       <fieldset id="modes" disabled>
         <legend>Взгляд</legend>
         <label><input type="radio" name="mode" value="follow" checked><span>Следить</span></label>
         <label><input type="radio" name="mode" value="stare"><span>Смотреть прямо</span></label>
         <label><input type="radio" name="mode" value="wander"><span>Блуждать</span></label>
+      </fieldset>
+      <fieldset id="heart-controls" hidden disabled>
+        <legend>Сердцебиение</legend>
+        <select id="pulse" aria-label="Сердцебиение">
+          <option value="steady">Ровный пульс</option>
+          <option value="panic">Паника</option>
+          <option value="weak">Слабый пульс</option>
+          <option value="irregular">Перебои</option>
+          <option value="last">Последние удары</option>
+          <option value="stopped">Остановка</option>
+        </select>
+        <button id="restart-pulse" type="button">Повторить ритм</button>
       </fieldset>
     </section>
     <section class="panel" aria-labelledby="link-title">

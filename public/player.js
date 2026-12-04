@@ -27,8 +27,11 @@ function sendToEye(message) {
 }
 
 function applyState(flash = false) {
-  sendToEye({ type: 'scene', visible: state.visible, mode: state.mode, blink: flash });
-  if (state.visible && state.mode === 'follow' && pointer && !foundFace) sendPointer(pointer);
+  sendToEye({
+    type: 'scene', visible: state.visible, mode: state.mode, blink: flash,
+    effect: state.effect, pulse: state.pulse, heartSince: state.heartSince,
+  });
+  if (state.visible && state.effect !== 'heart' && state.mode === 'follow' && pointer && !foundFace) sendPointer(pointer);
 }
 eye.addEventListener('load', () => applyState());
 
@@ -66,12 +69,12 @@ function movePointer(event) {
     x: event.clientX / this.innerWidth * 2 - 1,
     y: event.clientY / this.innerHeight * 2 - 1,
   };
-  if (state.visible && state.mode === 'follow' && !foundFace) sendPointer(pointer);
+  if (state.visible && state.effect !== 'heart' && state.mode === 'follow' && !foundFace) sendPointer(pointer);
 }
 window.addEventListener('pointermove', movePointer);
 
 function followFace() {
-  const point = state.visible && state.mode === 'follow' ? detector() : null;
+  const point = state.visible && state.effect !== 'heart' && state.mode === 'follow' ? detector() : null;
   if (point) sendPointer(point);
   else if (foundFace && pointer) sendPointer(pointer);
   foundFace = Boolean(point);
@@ -83,7 +86,7 @@ function stopCamera(message = 'Глаз следует за курсором.') 
   video.srcObject = null;
   stream = null;
   foundFace = false;
-  if (pointer && state.visible && state.mode === 'follow') sendPointer(pointer);
+  if (pointer && state.visible && state.effect !== 'heart' && state.mode === 'follow') sendPointer(pointer);
   cameraButton.setAttribute('aria-pressed', 'false');
   cameraButton.textContent = 'Включить слежение камерой';
   cameraStatus.textContent = message;

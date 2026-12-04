@@ -4,6 +4,10 @@ const visibility = document.querySelector('#visibility');
 const toggle = document.querySelector('#toggle');
 const blink = document.querySelector('#blink');
 const hideAll = document.querySelector('#hide-all');
+const effects = document.querySelector('#effects');
+const heartControls = document.querySelector('#heart-controls');
+const pulse = document.querySelector('#pulse');
+const restartPulse = document.querySelector('#restart-pulse');
 const modes = document.querySelector('#modes');
 const viewer = document.querySelector('#viewer');
 const copy = document.querySelector('#copy');
@@ -20,6 +24,7 @@ let state;
 let players = [];
 let sending = false;
 let stopLive;
+let effect = 'eye';
 
 function roomRequest(method, command, suffix = '') {
   return fetch('/api/rooms/' + room.id + suffix, {
@@ -36,10 +41,18 @@ function roomRequest(method, command, suffix = '') {
 function syncControls(pending = sending) {
   const view = players.find(player => player.id === target.value)?.state ?? state;
   toggle.disabled = pending;
-  toggle.textContent = view.visible ? 'Скрыть глаз' : 'Показать глаз';
-  visibility.textContent = view.visible ? 'Виден' : 'Скрыт';
+  const currentEffect = view.effect ?? 'eye';
+  const showingSelected = view.visible && currentEffect === effect;
+  toggle.textContent = (showingSelected ? 'Скрыть ' : 'Показать ') + (effect === 'heart' ? 'сердце' : 'глаз');
+  visibility.textContent = view.visible ? (currentEffect === 'heart' ? 'Видно сердце' : 'Виден глаз') : 'Скрыт';
   visibility.classList.toggle('active', view.visible);
-  blink.disabled = pending || !view.visible;
+  blink.hidden = effect === 'heart';
+  blink.disabled = pending || !showingSelected;
+  effects.disabled = pending;
+  modes.hidden = effect === 'heart';
+  heartControls.hidden = effect !== 'heart';
+  heartControls.disabled = pending;
+  if (!pending) pulse.value = view.pulse ?? 'steady';
   hideAll.disabled = pending;
   hideAll.hidden = !players.some(player => player.online && player.state.visible)
     || (!target.value && view.visible);
@@ -130,7 +143,8 @@ async function send(command, destination = target.value) {
 target.addEventListener('change', () => syncControls());
 toggle.addEventListener('click', () => {
   const view = players.find(player => player.id === target.value)?.state ?? state;
-  send({ visible: !view.visible });
+  const showingSelected = view.visible && (view.effect ?? 'eye') === effect;
+  send(showingSelected ? { visible: false } : { visible: true, effect });
 });
 hostAuth.addEventListener('submit', event => {
   event.preventDefault();
@@ -139,6 +153,12 @@ hostAuth.addEventListener('submit', event => {
 });
 blink.addEventListener('click', () => send({ blink: true }));
 hideAll.addEventListener('click', () => send({ visible: false }, ''));
+effects.addEventListener('change', event => {
+  effect = event.target.value;
+  syncControls();
+});
+pulse.addEventListener('change', () => send({ pulse: pulse.value }));
+restartPulse.addEventListener('click', () => send({ pulse: pulse.value }));
 modes.addEventListener('change', event => send({ mode: event.target.value }));
 copy.addEventListener('click', async () => {
   try {
